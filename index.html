@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06111f">
+<link rel="manifest" href="manifest.json">
+<title>JARVIS — Personal AI</title>
+<style>
+:root{color-scheme:dark;--bg:#06111f;--panel:#0c1c2e;--line:#1b4965;--cyan:#54dfff;--muted:#91a9ba;--text:#eaf7ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#174565 0,#06111f 55%);color:var(--text);font:15px system-ui,-apple-system,sans-serif;min-height:100vh}
+header{text-align:center;padding:20px 16px 8px}h1{margin:0;color:var(--cyan);font-size:25px;letter-spacing:.24em}header small{color:var(--muted);letter-spacing:.16em;font-size:10px}
+main{max-width:760px;margin:auto;padding:10px 13px 36px}.orb-wrap{display:flex;justify-content:center;padding:18px 0 12px}
+.orb{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#1b5b78,#071827 70%);border:1px solid #52dfff;box-shadow:0 0 24px #31cfff66,inset 0 0 24px #31cfff44;position:relative}
+.orb:before,.orb:after{content:"";position:absolute;inset:-9px;border:1px solid #52dfff88;border-radius:50%}.orb:after{inset:-17px;border-style:dashed;opacity:.55}.orb span{font-size:34px;color:var(--cyan);font-weight:200}
+.status{text-align:center;color:var(--cyan);font-size:11px;letter-spacing:.16em;margin:4px 0 15px}
+.panel{background:#0b1a2bdc;border:1px solid var(--line);border-radius:15px;padding:14px;margin:11px 0;box-shadow:0 8px 28px #0003}
+h2{font-size:12px;letter-spacing:.13em;color:var(--cyan);margin:0 0 10px}
+#chat{height:270px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:2px}
+.msg{padding:10px 12px;border-radius:12px;max-width:92%;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.jarvis{background:#102b40;border:1px solid #1d5878;align-self:flex-start}.you{background:#123e50;align-self:flex-end}
+textarea,input{width:100%;background:#061321;color:var(--text);border:1px solid #23506b;border-radius:10px;padding:11px;font:inherit;outline:none}textarea{min-height:75px;resize:vertical}
+.row{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}button{border:1px solid #2b789b;background:#0d3048;color:var(--text);border-radius:10px;padding:11px 13px;font-weight:600}button.primary{background:#08769a;border-color:#38cfff}button:disabled{opacity:.5}
+.muted{color:var(--muted);font-size:12px;line-height:1.45}.memory-item{padding:9px 2px;border-bottom:1px solid #1b3c52;overflow-wrap:anywhere}.memory-item:last-child{border:0}
+details summary{color:var(--cyan);cursor:pointer;font-size:13px;font-weight:650}
+.note{background:#172b36;border:1px solid #5a704b;border-radius:10px;padding:10px;color:#dcebd8;font-size:12px;line-height:1.45}
+footer{text-align:center;color:#6f8ca1;font-size:11px;padding:15px}
+</style>
+</head>
+<body>
+<header><h1>J.A.R.V.I.S.</h1><small>PERSONAL AI INTERFACE · V1.1</small></header>
+<main>
+<div class="orb-wrap"><div class="orb"><span>J</span></div></div>
+<div class="status" id="status">SYSTEM STANDBY</div>
+
+<section class="panel">
+<h2>COMMUNICATION CHANNEL</h2>
+<div id="chat"><div class="msg jarvis">Good evening, boss. Saya JARVIS. Masukkan API key Gemini di bahagian tetapan untuk mengaktifkan AI Brain. Memori tempatan boleh digunakan tanpa API.</div></div>
+<textarea id="message" placeholder="Cakap atau taip kepada JARVIS..."></textarea>
+<div class="row">
+<button class="primary" id="send">Hantar</button><button id="listen">🎙 Dengar</button><button id="speak">🔊 Baca</button>
+</div>
+</section>
+
+<section class="panel">
+<details open>
+<summary>AI BRAIN SETTINGS</summary>
+<div style="height:10px"></div>
+<div class="muted">Masukkan Gemini API key yang dijana melalui Google AI Studio. Key disimpan dalam localStorage browser pada telefon ini.</div>
+<input id="apiKey" type="password" autocomplete="off" placeholder="Gemini API key" style="margin-top:10px">
+<div class="row"><button class="primary" id="saveKey">Simpan API key</button><button id="forgetKey">Padam API key</button></div>
+<div class="muted" id="keyState" style="margin-top:8px">AI belum disambungkan.</div>
+<div class="note" style="margin-top:10px">Keselamatan: aplikasi web statik tidak boleh menyembunyikan API key daripada pemilik peranti atau orang yang memeriksa kod. Jangan guna key yang mempunyai akses/bajet sensitif. Untuk penggunaan lebih selamat, kita perlu bina backend/proxy kemudian. Free tier dan had penggunaan bergantung akaun, model dan polisi semasa Google.</div>
+</details>
+</section>
+
+<section class="panel">
+<h2>LONG-TERM MEMORY</h2>
+<div class="muted">JARVIS akan menghantar memori tersimpan sebagai konteks kepada AI. Simpan hanya perkara yang kau selesa untuk disimpan pada telefon ini.</div>
+<input id="memoryInput" placeholder="Contoh: Aku suka jawapan ringkas dan santai." style="margin-top:10px">
+<div class="row"><button class="primary" id="saveMemory">Simpan memori</button><button id="clearMemory">Padam semua memori</button><button id="clearHistory">Padam sejarah chat</button></div>
+<div id="memories" style="margin-top:8px"></div>
+</section>
+<footer>JARVIS V1.1 · Prototype Android web app · Memori disimpan pada peranti ini</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='jarvis_gemini_key', MEM='jarvis_memories_v11', HIST='jarvis_chat_history';
+let lastReply="System standby.";
+function getMem(){try{return JSON.parse(localStorage.getItem(MEM)||'[]')}catch{return []}}
+function getHist(){try{return JSON.parse(localStorage.getItem(HIST)||'[]')}catch{return []}}
+function setStatus(s){$('status').textContent=s}
+function addMsg(text,who,save=true){const el=document.createElement('div');el.className='msg '+who;el.textContent=text;$('chat').appendChild(el);$('chat').scrollTop=$('chat').scrollHeight;if(who==='jarvis')lastReply=text;if(save){const h=getHist();h.push({role:who==='you'?'user':'model',parts:[{text}]});localStorage.setItem(HIST,JSON.stringify(h.slice(-40)));}}
+function renderMem(){const a=getMem();$('memories').replaceChildren();if(!a.length){const d=document.createElement('div');d.className='muted';d.textContent='Belum ada memori disimpan.';$('memories').append(d);return;}a.forEach((x,i)=>{const d=document.createElement('div');d.className='memory-item';d.textContent=(i+1)+'. '+x;$('memories').append(d);});}
+function sysPrompt(){return "You are JARVIS, a helpful personal AI companion inspired by a witty, confident, Tony-Stark-like assistant. Speak naturally in Bahasa Melayu mixed with English, matching the user's language. Be warm, clever, lightly witty, respectful, and emotionally attentive. Listen without judging when the user shares problems. Do not pretend to be human, a therapist, or to remember anything not provided. Be honest about uncertainty. The user wants you to remember important facts. Here are user-approved saved memories:\n"+getMem().map((m,i)=>(i+1)+". "+m).join("\n");}
+async function askAI(text){
+ const key=localStorage.getItem(KEY);if(!key){return "AI Brain belum aktif, boss. Buka AI Brain Settings dan masukkan Gemini API key. Sementara itu, fungsi memori tempatan masih boleh digunakan.";}
+ const old=getHist().slice(-10);
+ const contents=old.map(x=>({role:x.role,parts:x.parts}));
+ const body={system_instruction:{parts:[{text:sysPrompt()}]},contents,generationConfig:{temperature:0.8,maxOutputTokens:700}};
+ const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+ const data=await res.json();
+ if(!res.ok)throw new Error(data.error?.message||('HTTP '+res.status));
+ const out=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
+ if(!out)throw new Error('AI tidak memulangkan jawapan. Cuba lagi.');
+ return out;
+}
+$('send').onclick=async()=>{const t=$('message').value.trim();if(!t)return;$('message').value='';addMsg(t,'you');$('send').disabled=true;setStatus('JARVIS THINKING...');try{const a=await askAI(t);addMsg(a,'jarvis');const h=getHist();h.push({role:'model',parts:[{text:a}]});localStorage.setItem(HIST,JSON.stringify(h.slice(-40)));}catch(e){addMsg('Maaf boss, AI Brain tak dapat dihubungi: '+e.message,'jarvis',false);}finally{$('send').disabled=false;setStatus('SYSTEM STANDBY');}};
+$('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('send').click();}});
+$('saveKey').onclick=()=>{const k=$('apiKey').value.trim();if(!k){$('keyState').textContent='Masukkan API key dahulu.';return;}localStorage.setItem(KEY,k);$('apiKey').value='';$('keyState').textContent='API key disimpan pada browser ini.';};
+$('forgetKey').onclick=()=>{localStorage.removeItem(KEY);$('keyState').textContent='API key dipadam.';$('apiKey').value='';};
+if(localStorage.getItem(KEY))$('keyState').textContent='API key telah disimpan pada browser ini.';
+$('saveMemory').onclick=()=>{const t=$('memoryInput').value.trim();if(!t)return;const a=getMem();a.push(t);localStorage.setItem(MEM,JSON.stringify(a));$('memoryInput').value='';renderMem();setStatus('MEMORY SAVED');};
+$('clearMemory').onclick=()=>{if(confirm('Padam semua memori tersimpan pada browser ini?')){localStorage.removeItem(MEM);renderMem();}};
+$('clearHistory').onclick=()=>{if(confirm('Padam sejarah chat JARVIS pada browser ini?')){localStorage.removeItem(HIST);$('chat').replaceChildren();addMsg('Sejarah perbualan telah dipadam.','jarvis',false);}};
+$('listen').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){addMsg('Voice input belum disokong browser ini. Cuba Chrome Android atau taip mesej.','jarvis',false);return;}const r=new SR();r.lang='ms-MY';r.interimResults=false;r.onstart=()=>setStatus('LISTENING...');r.onresult=e=>$('message').value=e.results[0][0].transcript;r.onerror=()=>setStatus('VOICE INPUT ERROR');r.onend=()=>setStatus('SYSTEM STANDBY');r.start();};
+$('speak').onclick=()=>{if(!('speechSynthesis'in window)){addMsg('Text-to-speech tidak disokong browser ini.','jarvis',false);return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastReply);u.lang='ms-MY';u.rate=.96;speechSynthesis.speak(u);};
+renderMem();
+</script>
+</body></html>
