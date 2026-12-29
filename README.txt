@@ -1,25 +1,25 @@
-PROJECT JARVIS V1.1 — Android web prototype
+PROJECT JARVIS V1.2 — ANDROID VOICE ASSISTANT
 
-FILES
-- index.html: complete interface and browser-side Gemini connection
-- manifest.json: installable web app metadata
+Files:
+- index.html
+- manifest.json
 
-DEPLOY ON GITHUB PAGES
-1. Create a repository named PROJECT-JARVIS.
-2. Upload index.html and manifest.json to the repository root.
-3. Repository Settings > Pages > Deploy from a branch > main > /(root) > Save.
-4. Open the published HTTPS GitHub Pages URL on Android Chrome.
-5. Optional: Chrome menu > Add to Home screen / Install app.
+NEW IN V1.2:
+- Automatic spoken replies (SpeechSynthesis)
+- "Hey JARVIS" wake phrase while the page is open and visible
+- After wake phrase, speak a Malay command
+- Attempts to restart recognition when the browser ends a listening session
+- Attempts to keep the screen awake while wake mode is enabled
 
-ENABLE AI
-1. Open https://aistudio.google.com/ in your browser.
-2. Sign in and create a Gemini API key if the free tier is available to your account.
-3. Paste it into AI Brain Settings inside JARVIS and save.
-4. Test with a simple greeting.
+INSTALL / UPDATE:
+1. Replace the existing index.html in the GitHub repository with this version.
+2. Keep manifest.json as-is.
+3. Commit the change.
+4. Wait for GitHub Pages to redeploy, then refresh the JARVIS website.
 
-IMPORTANT SECURITY
-This version calls Gemini directly from the browser. The API key is stored in localStorage and can be extracted by anyone with access to the browser/device or page source. Do not publish your key in GitHub files, screenshots, or chats. For safer use, a backend/proxy is needed; that may require a hosting service and may not remain free.
-Free-tier availability, supported models, quotas, and billing rules can change. Check Google AI Studio / Gemini API pricing before use.
-
-MEMORY
-Approved memory items are stored locally in this browser. Recent chat history (up to 40 messages) is stored locally in this browser. Use the 'Padam sejarah chat' button to clear it. Memory does not sync to another phone or automatically infer every detail.
+IMPORTANT LIMITATIONS:
+- Wake word is not always-on when the phone is locked, the page is backgrounded, Chrome is closed, or Android stops the browser.
+- Android Chrome speech recognition support and continuous listening behaviour can vary.
+- Microphone permission and internet connection may be required.
+- Speech voice and accent depend on Android text-to-speech voices installed on the phone.
+- The Gemini API key remains stored in this browser's localStorage in this prototype. Do not expose the key in GitHub or screenshots.

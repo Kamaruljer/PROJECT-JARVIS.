@@ -27,7 +27,7 @@ footer{text-align:center;color:#6f8ca1;font-size:11px;padding:15px}
 </style>
 </head>
 <body>
-<header><h1>J.A.R.V.I.S.</h1><small>PERSONAL AI INTERFACE · V1.1</small></header>
+<header><h1>J.A.R.V.I.S.</h1><small>PERSONAL AI INTERFACE · V1.2</small></header>
 <main>
 <div class="orb-wrap"><div class="orb"><span>J</span></div></div>
 <div class="status" id="status">SYSTEM STANDBY</div>
@@ -37,8 +37,15 @@ footer{text-align:center;color:#6f8ca1;font-size:11px;padding:15px}
 <div id="chat"><div class="msg jarvis">Good evening, boss. Saya JARVIS. Masukkan API key Gemini di bahagian tetapan untuk mengaktifkan AI Brain. Memori tempatan boleh digunakan tanpa API.</div></div>
 <textarea id="message" placeholder="Cakap atau taip kepada JARVIS..."></textarea>
 <div class="row">
-<button class="primary" id="send">Hantar</button><button id="listen">🎙 Dengar</button><button id="speak">🔊 Baca</button>
+<button class="primary" id="send">Hantar</button>
+<button id="listen">🎙 Dengar sekali</button>
+<button id="speak">🔊 Baca semula</button>
+<button id="wake">🟢 Aktifkan “Hey JARVIS”</button>
 </div>
+<div class="row">
+<button id="voiceToggle" class="primary">🔊 Suara automatik: ON</button>
+</div>
+<div class="muted">Wake word berfungsi selagi halaman ini terbuka di hadapan. Untuk berhenti mendengar, tekan butang Hey JARVIS sekali lagi.</div>
 </section>
 
 <section class="panel">
@@ -60,12 +67,14 @@ footer{text-align:center;color:#6f8ca1;font-size:11px;padding:15px}
 <div class="row"><button class="primary" id="saveMemory">Simpan memori</button><button id="clearMemory">Padam semua memori</button><button id="clearHistory">Padam sejarah chat</button></div>
 <div id="memories" style="margin-top:8px"></div>
 </section>
-<footer>JARVIS V1.1 · Prototype Android web app · Memori disimpan pada peranti ini</footer>
+<footer>JARVIS V1.2 · Voice Assistant Android web app · Memori disimpan pada peranti ini</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='jarvis_gemini_key', MEM='jarvis_memories_v11', HIST='jarvis_chat_history';
 let lastReply="System standby.";
+let autoSpeak=true, wakeArmed=false, commandMode=false, processingCommand=false;
+let wakeRecognition=null, wakeRestartTimer=null, wakeLock=null;
 function getMem(){try{return JSON.parse(localStorage.getItem(MEM)||'[]')}catch{return []}}
 function getHist(){try{return JSON.parse(localStorage.getItem(HIST)||'[]')}catch{return []}}
 function setStatus(s){$('status').textContent=s}
@@ -85,7 +94,30 @@ async function askAI(text){
  if(!out)throw new Error('AI tidak memulangkan jawapan. Cuba lagi.');
  return out;
 }
-$('send').onclick=async()=>{const t=$('message').value.trim();if(!t)return;$('message').value='';addMsg(t,'you');$('send').disabled=true;setStatus('JARVIS THINKING...');try{const a=await askAI(t);addMsg(a,'jarvis');const h=getHist();h.push({role:'model',parts:[{text:a}]});localStorage.setItem(HIST,JSON.stringify(h.slice(-40)));}catch(e){addMsg('Maaf boss, AI Brain tak dapat dihubungi: '+e.message,'jarvis',false);}finally{$('send').disabled=false;setStatus('SYSTEM STANDBY');}};
+async function sendMessage(t){
+ if(!t || processingCommand)return;
+ $('message').value='';
+ addMsg(t,'you');
+ $('send').disabled=true;
+ processingCommand=true;
+ setStatus('JARVIS THINKING...');
+ try{
+   const a=await askAI(t);
+   addMsg(a,'jarvis');
+   if(autoSpeak)speakText(a);
+ }catch(e){
+   const err='Maaf boss, AI Brain tak dapat dihubungi: '+e.message;
+   addMsg(err,'jarvis',false);
+   if(autoSpeak)speakText(err);
+ }finally{
+   $('send').disabled=false;
+   processingCommand=false;
+   commandMode=false;
+   setStatus(wakeArmed?'WAKE WORD ACTIVE · SAY “HEY JARVIS”':'SYSTEM STANDBY');
+   if(wakeArmed && !document.hidden) startWakeRecognition();
+ }
+}
+$('send').onclick=()=>sendMessage($('message').value.trim());
 $('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('send').click();}});
 $('saveKey').onclick=()=>{const k=$('apiKey').value.trim();if(!k){$('keyState').textContent='Masukkan API key dahulu.';return;}localStorage.setItem(KEY,k);$('apiKey').value='';$('keyState').textContent='API key disimpan pada browser ini.';};
 $('forgetKey').onclick=()=>{localStorage.removeItem(KEY);$('keyState').textContent='API key dipadam.';$('apiKey').value='';};
@@ -93,8 +125,118 @@ if(localStorage.getItem(KEY))$('keyState').textContent='API key telah disimpan p
 $('saveMemory').onclick=()=>{const t=$('memoryInput').value.trim();if(!t)return;const a=getMem();a.push(t);localStorage.setItem(MEM,JSON.stringify(a));$('memoryInput').value='';renderMem();setStatus('MEMORY SAVED');};
 $('clearMemory').onclick=()=>{if(confirm('Padam semua memori tersimpan pada browser ini?')){localStorage.removeItem(MEM);renderMem();}};
 $('clearHistory').onclick=()=>{if(confirm('Padam sejarah chat JARVIS pada browser ini?')){localStorage.removeItem(HIST);$('chat').replaceChildren();addMsg('Sejarah perbualan telah dipadam.','jarvis',false);}};
-$('listen').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){addMsg('Voice input belum disokong browser ini. Cuba Chrome Android atau taip mesej.','jarvis',false);return;}const r=new SR();r.lang='ms-MY';r.interimResults=false;r.onstart=()=>setStatus('LISTENING...');r.onresult=e=>$('message').value=e.results[0][0].transcript;r.onerror=()=>setStatus('VOICE INPUT ERROR');r.onend=()=>setStatus('SYSTEM STANDBY');r.start();};
-$('speak').onclick=()=>{if(!('speechSynthesis'in window)){addMsg('Text-to-speech tidak disokong browser ini.','jarvis',false);return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastReply);u.lang='ms-MY';u.rate=.96;speechSynthesis.speak(u);};
+function speakText(text){
+ if(!('speechSynthesis' in window)){setStatus('TEXT TO SPEECH NOT SUPPORTED');return;}
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);
+ const voices=speechSynthesis.getVoices();
+ const voice=voices.find(v=>/^ms(-|_)?MY/i.test(v.lang)) || voices.find(v=>/^ms/i.test(v.lang)) || voices.find(v=>/^id/i.test(v.lang));
+ if(voice)u.voice=voice;
+ u.lang=voice?.lang || 'ms-MY';
+ u.rate=0.94; u.pitch=0.92;
+ speechSynthesis.speak(u);
+}
+$('speak').onclick=()=>speakText(lastReply);
+$('voiceToggle').onclick=()=>{
+ autoSpeak=!autoSpeak;
+ $('voiceToggle').textContent=autoSpeak?'🔊 Suara automatik: ON':'🔇 Suara automatik: OFF';
+ $('voiceToggle').classList.toggle('primary',autoSpeak);
+ if(autoSpeak)speakText('Suara automatik diaktifkan, boss.');
+};
+function speechConstructor(){return window.SpeechRecognition||window.webkitSpeechRecognition;}
+function startWakeRecognition(){
+ const SR=speechConstructor();
+ if(!wakeArmed || document.hidden || processingCommand || !SR)return;
+ try{
+   const r=new SR(); wakeRecognition=r;
+   r.lang='ms-MY'; r.continuous=true; r.interimResults=false; r.maxAlternatives=3;
+   r.onstart=()=>setStatus(commandMode?'LISTENING FOR COMMAND...':'WAKE WORD ACTIVE · HEY JARVIS');
+   r.onresult=(event)=>{
+     for(let i=event.resultIndex;i<event.results.length;i++){
+       if(!event.results[i].isFinal)continue;
+       const heard=event.results[i][0].transcript.trim();
+       const normalized=heard.toLowerCase().replace(/[.,!?]/g,' ').replace(/\s+/g,' ').trim();
+       if(!commandMode){
+         const patterns=['hey jarvis','hey j a r v i s','hai jarvis','hai jervis','hey jervis','jarvis'];
+         const match=patterns.find(p=>normalized.includes(p));
+         if(match){
+           commandMode=true;
+           const command=normalized.slice(normalized.indexOf(match)+match.length).trim();
+           if(command){
+             r.stop();
+             sendMessage(command);
+           }else{
+             setStatus('JARVIS READY · SPEAK NOW');
+             speakText('Ya boss, saya mendengar.');
+           }
+         }
+       }else{
+         r.stop();
+         sendMessage(heard);
+       }
+     }
+   };
+   r.onerror=(event)=>{
+     if(event.error==='not-allowed' || event.error==='service-not-allowed'){
+       wakeArmed=false; commandMode=false;
+       $('wake').textContent='🟢 Aktifkan “Hey JARVIS”';
+       setStatus('MICROPHONE PERMISSION DENIED');
+     }
+   };
+   r.onend=()=>{
+     wakeRecognition=null;
+     if(wakeArmed && !document.hidden && !processingCommand){
+       if(commandMode)setStatus('JARVIS READY · SAY YOUR COMMAND');
+       clearTimeout(wakeRestartTimer);
+       wakeRestartTimer=setTimeout(startWakeRecognition,900);
+     }
+   };
+   r.start();
+ }catch(e){
+   setStatus('VOICE START FAILED · TAP WAKE AGAIN');
+ }
+}
+async function enableWake(){
+ const SR=speechConstructor();
+ if(!SR){
+   addMsg('Wake word tidak disokong oleh browser ini. Cuba Chrome Android terkini.','jarvis',false);
+   return;
+ }
+ wakeArmed=true; commandMode=false;
+ $('wake').textContent='🔴 Matikan “Hey JARVIS”';
+ setStatus('REQUESTING MICROPHONE...');
+ try{
+   if(navigator.wakeLock?.request)wakeLock=await navigator.wakeLock.request('screen');
+ }catch(e){}
+ startWakeRecognition();
+}
+function disableWake(){
+ wakeArmed=false; commandMode=false;
+ clearTimeout(wakeRestartTimer);
+ if(wakeRecognition){try{wakeRecognition.abort();}catch(e){} wakeRecognition=null;}
+ if(wakeLock){try{wakeLock.release();}catch(e){} wakeLock=null;}
+ $('wake').textContent='🟢 Aktifkan “Hey JARVIS”';
+ setStatus('SYSTEM STANDBY');
+}
+$('wake').onclick=()=>wakeArmed?disableWake():enableWake();
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+   if(wakeRecognition){try{wakeRecognition.abort();}catch(e){} wakeRecognition=null;}
+   setStatus(wakeArmed?'WAKE WORD PAUSED · RETURN TO JARVIS':'SYSTEM STANDBY');
+ }else if(wakeArmed && !processingCommand){
+   startWakeRecognition();
+ }
+});
+$('listen').onclick=()=>{
+ const SR=speechConstructor();
+ if(!SR){addMsg('Voice input tidak disokong browser ini. Cuba Chrome Android terkini.','jarvis',false);return;}
+ const r=new SR();r.lang='ms-MY';r.interimResults=false;
+ r.onstart=()=>setStatus('LISTENING...');
+ r.onresult=e=>{$('message').value=e.results[0][0].transcript;};
+ r.onerror=()=>setStatus('VOICE INPUT ERROR');
+ r.onend=()=>setStatus(wakeArmed?'WAKE WORD ACTIVE':'SYSTEM STANDBY');
+ try{r.start();}catch(e){setStatus('VOICE START FAILED');}
+};
 renderMem();
 </script>
 </body></html>
